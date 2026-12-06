@@ -1,6 +1,6 @@
 [package]
 name = "cramjam-python"
-version = "2.14.0"
+version = "2.15.0"
 authors = ["Miles Granger <miles59923@gmail.com>"]
 edition = "2021"
 # Resolver 3 picks dependency versions that build on this, which keeps musllinux

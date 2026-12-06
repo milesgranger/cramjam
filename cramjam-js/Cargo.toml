@@ -1,6 +1,6 @@
 [package]
 name = "cramjam"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "JavaScript/TypeScript bindings to de/compression algorithms in Rust"
@@ -12,5 +12,5 @@ name = "cramjam"
 crate-type = ["cdylib"]
 
 [dependencies]
-libcramjam = { version = "0.7.0", default-features = false, features = ["brotli", "snappy", "lz4"] }
+libcramjam = { version = "0.9.4", default-features = false, features = ["brotli", "snappy", "lz4"] }
 wasm-bindgen = "0.2.100"
