@@ -1,6 +1,6 @@
 {
   "name": "cramjam",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "De/Compression algorithms",
   "main": "./pkg/cramjam.js",
   "module": "./pkg/cramjam.js",

@@ -63,6 +63,47 @@ jobs:
       - name: Test
         run: npm run test
 
+  # Publishes cramjam-js through npm trusted publishing (OIDC), so there is no token.
+  # Its version (cramjam-js/Cargo.toml) is independent of the Python package: a release
+  # only publishes to npm when that version isn't there yet.
+  # Rebuilds rather than reusing the job above, so no test dependency runs in a job
+  # that can mint a publish token.
+  npm-publish:
+    name: Upload cramjam-js to npm
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [cramjam-js]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: cramjam-js
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Update npm  # trusted publishing needs >= 11.5.1
+        run: npm install -g npm@latest
+      - name: Install WASM Pack
+        run: |
+          curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+          cargo-binstall wasm-pack
+      - name: Build
+        run: npm run build
+      - name: Publish
+        run: |
+          VERSION=$(jq -r .version pkg/package.json)
+          if npm view "cramjam@${VERSION}" version >/dev/null 2>&1; then
+            echo "cramjam@${VERSION} is already on npm; nothing to publish."
+          else
+            npm publish ./pkg
+          fi
+
   typing:
     runs-on: ubuntu-latest
     steps:
