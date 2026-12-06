@@ -118,13 +118,18 @@
                     <div class="attr function">
             
         <span class="def">def</span>
-        <span class="name">decompress</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">data</span>, </span><span class="param"><span class="n">output_len</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
+        <span class="name">decompress</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">data</span>, </span><span class="param"><span class="n">output_len</span><span class="o">=</span><span class="kc">None</span>, </span><span class="param"><span class="o">*</span>, </span><span class="param"><span class="n">max_output_size</span><span class="o">=</span><span class="kc">None</span></span><span class="return-annotation">):</span></span>
 
         
     </div>
     <a class="headerlink" href="#decompress"></a>
     
             <div class="docstring"><p>Deflate decompression.</p>
+
+<p><code>max_output_size</code> bounds decoded output and raises <code><a href="../cramjam.html#OutputLimitExceededError">cramjam.OutputLimitExceededError</a></code>
+before growing output past the limit. It does not bound decoder workspace.
+With a limit, <code>output_len</code> is a capacity hint, clamped to the limit.
+The pure-Rust backend raises <code>NotImplementedError</code> when a limit is requested.</p>
 
 <h6 id="python-example">Python Example</h6>
 
