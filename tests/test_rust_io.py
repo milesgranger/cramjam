@@ -55,6 +55,22 @@ def test_obj_api(tmpdir, Obj):
 
 
 @pytest.mark.parametrize("Obj", (File, Buffer))
+@pytest.mark.parametrize("method", ("write", "readinto"))
+def test_self_as_argument_raises_instead_of_panicking(tmpdir, Obj, method):
+    buf = File(str(tmpdir.join("file.txt"))) if Obj is File else Buffer()
+    buf.write(b"bytes")
+    buf.seek(0)
+
+    # Same error as e.g. snappy.compress_into(buf, buf); not a PanicException,
+    # which derives from BaseException and escapes `except Exception`
+    with pytest.raises(RuntimeError, match="Already borrowed"):
+        getattr(buf, method)(buf)
+
+    buf.seek(0)
+    assert buf.read() == b"bytes"
+
+
+@pytest.mark.parametrize("Obj", (File, Buffer))
 @pytest.mark.parametrize("out", (b"12345", memoryview(b"12345")))
 def test_readinto_rejects_readonly_buffer(tmpdir, Obj, out):
     buf = File(str(tmpdir.join("file.txt"))) if Obj is File else Buffer()

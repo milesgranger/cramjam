@@ -223,19 +223,27 @@ impl<'a> BytesType<'a> {
     }
 }
 
+/// Mutably borrow a `Buffer`/`File` for the `std::io` impls below, reporting an
+/// already-borrowed object (e.g. `buf.write(buf)`) as an error instead of panicking.
+pub(crate) fn borrow_mut<'a, 'py, T: pyo3::PyClass<Frozen = pyo3::pyclass::boolean_struct::False>>(
+    obj: &'a Bound<'py, T>,
+) -> std::io::Result<PyRefMut<'py, T>> {
+    obj.try_borrow_mut().map_err(|e| std::io::Error::other(PyErr::from(e)))
+}
+
 impl<'a> Write for BytesType<'a> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         let result = match self {
-            BytesType::RustyBuffer(out) => Write::write(&mut *out.borrow_mut(), buf)?,
-            BytesType::RustyFile(out) => out.borrow_mut().inner.write(buf)?,
+            BytesType::RustyBuffer(out) => Write::write(&mut *borrow_mut(out)?, buf)?,
+            BytesType::RustyFile(out) => borrow_mut(out)?.inner.write(buf)?,
             BytesType::PyBuffer(out) => out.write(buf)?,
         };
         Ok(result)
     }
     fn flush(&mut self) -> std::io::Result<()> {
         match self {
-            BytesType::RustyBuffer(b) => b.borrow_mut().flush(),
-            BytesType::RustyFile(f) => f.borrow_mut().flush(),
+            BytesType::RustyBuffer(b) => borrow_mut(b)?.flush(),
+            BytesType::RustyFile(f) => borrow_mut(f)?.flush(),
             BytesType::PyBuffer(_) => Ok(()),
         }
     }
@@ -243,8 +251,8 @@ impl<'a> Write for BytesType<'a> {
 impl<'a> Read for BytesType<'a> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         match self {
-            BytesType::RustyBuffer(data) => data.borrow_mut().inner.read(buf),
-            BytesType::RustyFile(data) => data.borrow_mut().inner.read(buf),
+            BytesType::RustyBuffer(data) => borrow_mut(data)?.inner.read(buf),
+            BytesType::RustyFile(data) => borrow_mut(data)?.inner.read(buf),
             BytesType::PyBuffer(data) => data.read(buf),
         }
     }
@@ -252,8 +260,8 @@ impl<'a> Read for BytesType<'a> {
 impl<'a> Seek for BytesType<'a> {
     fn seek(&mut self, style: SeekFrom) -> std::io::Result<u64> {
         match self {
-            BytesType::RustyBuffer(b) => b.borrow_mut().inner.seek(style),
-            BytesType::RustyFile(f) => f.borrow_mut().inner.seek(style),
+            BytesType::RustyBuffer(b) => borrow_mut(b)?.inner.seek(style),
+            BytesType::RustyFile(f) => borrow_mut(f)?.inner.seek(style),
             BytesType::PyBuffer(buf) => buf.seek(style),
         }
     }
