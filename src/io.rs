@@ -689,8 +689,8 @@ impl RustyBuffer {
 
 fn write<W: Write>(input: &mut BytesType, output: &mut W) -> std::io::Result<u64> {
     let result = match input {
-        BytesType::RustyBuffer(buf) => copy(&mut buf.borrow_mut().inner, output)?,
-        BytesType::RustyFile(data) => copy(&mut data.borrow_mut().inner, output)?,
+        BytesType::RustyBuffer(buf) => copy(&mut crate::borrow_mut(buf)?.inner, output)?,
+        BytesType::RustyFile(data) => copy(&mut crate::borrow_mut(data)?.inner, output)?,
         BytesType::PyBuffer(buf) => copy(buf, output)?,
     };
     Ok(result)
