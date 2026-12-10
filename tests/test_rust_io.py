@@ -88,3 +88,26 @@ def test_unsupported_input_raises_type_error(bad):
         snappy.compress(bad)
     # The real reason is kept in the cause chain.
     assert "bytes-like object is required" in str(info.value.__cause__.__cause__)
+
+
+@pytest.mark.parametrize("Obj", (File, Buffer))
+def test_read_n_bytes_stops_at_end(tmpdir, Obj):
+    buf = File(str(tmpdir.join("file.txt"))) if Obj is File else Buffer()
+    buf.write(b"bytes")
+    buf.seek(0)
+
+    # Like io.BytesIO / io.FileIO: never pad past the end with null bytes
+    assert buf.read(100) == b"bytes"
+    assert buf.read(100) == b""
+
+    buf.seek(3)
+    assert buf.read(10) == b"es"
+
+    # Reading after seeking past the end returns nothing
+    buf.seek(10)
+    assert buf.read(5) == b""
+    buf.seek(10)
+    assert buf.read() == b""
+    if Obj is Buffer:  # File.read doesn't take a negative size
+        buf.seek(10)
+        assert buf.read(-1) == b""

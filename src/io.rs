@@ -80,7 +80,16 @@ impl RustyFile {
     /// bytes to read.
     #[pyo3(signature = (n_bytes=None))]
     pub fn read<'a>(&mut self, py: Python<'a>, n_bytes: Option<usize>) -> PyResult<Bound<'a, PyBytes>> {
-        read(self, py, n_bytes)
+        match n_bytes {
+            // The file may hold fewer than `n` bytes past the current position; like
+            // `io.FileIO.read`, return only what's there rather than zero-padding to `n`.
+            Some(n) => {
+                let mut buf = vec![];
+                (&mut self.inner).take(n as u64).read_to_end(&mut buf)?;
+                Ok(PyBytes::new(py, &buf))
+            }
+            None => read(self, py, None),
+        }
     }
     /// Read from the file in its current position, into a [`BytesType`](../enum.BytesType.html) object.
     pub fn readinto(&mut self, mut output: BytesType) -> PyResult<usize> {
@@ -497,7 +506,8 @@ impl RustyBuffer {
     #[pyo3(signature = (n_bytes=None))]
     pub fn read<'a>(&mut self, py: Python<'a>, n_bytes: Option<isize>) -> PyResult<Bound<'a, PyBytes>> {
         let n_bytes = n_bytes.map(|n| {
-            let remaining_bytes = self.inner.get_ref().len() - self.inner.position() as usize;
+            // The position may be past the end after a seek, leaving nothing to read.
+            let remaining_bytes = self.inner.get_ref().len().saturating_sub(self.inner.position() as usize);
             if n < 0 {
                 // negative, read all remaining bytes
                 remaining_bytes
@@ -688,8 +698,9 @@ fn write<W: Write>(input: &mut BytesType, output: &mut W) -> std::io::Result<u64
 
 fn read<'a, R: Read>(reader: &mut R, py: Python<'a>, n_bytes: Option<usize>) -> PyResult<Bound<'a, PyBytes>> {
     match n_bytes {
+        // Callers pass at most the bytes remaining, so `n` is filled exactly.
         Some(n) => PyBytes::new_with(py, n, |buf| {
-            reader.read(buf)?;
+            reader.read_exact(buf)?;
             Ok(())
         }),
         None => {
