@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from cramjam import File, Buffer, lz4, snappy, zstd
@@ -127,3 +129,26 @@ def test_read_n_bytes_stops_at_end(tmpdir, Obj):
     if Obj is Buffer:  # File.read doesn't take a negative size
         buf.seek(10)
         assert buf.read(-1) == b""
+
+
+def test_buffer_seek_to_negative_position_raises():
+    buf = Buffer(b"bytes")
+    with pytest.raises(OSError, match="negative position"):
+        buf.seek(-1)
+    # The position is unchanged and the buffer still works
+    assert buf.tell() == 0
+    assert buf.write(b"B") == 1
+    assert buf.seek(0) == 0
+    assert buf.read() == b"Bytes"
+
+
+def test_buffer_growing_too_far_raises_memory_error():
+    # Growing to a size that can't be allocated raises instead of aborting the process
+    buf = Buffer(b"bytes")
+    buf.seek(sys.maxsize)
+    with pytest.raises(MemoryError):
+        buf.write(b"x")
+    with pytest.raises(MemoryError):
+        buf.set_len(sys.maxsize)
+    assert buf.seek(0) == 0
+    assert buf.read() == b"bytes"

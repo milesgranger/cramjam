@@ -542,6 +542,11 @@ impl RustyBuffer {
                         return Err(exceptions::PyIOError::new_err(msg));
                     }
                 }
+                if position < 0 {
+                    // `position as u64` would wrap around to a huge position.
+                    let msg = format!("invalid seek to a negative position: {}", position);
+                    return Err(exceptions::PyOSError::new_err(msg));
+                }
                 SeekFrom::Start(position as u64)
             }
             1 => {
@@ -595,6 +600,11 @@ impl RustyBuffer {
             self.ensure_resizable()?;
         }
         if let Storage::Owned(v) = self.inner.get_mut() {
+            if size > v.len() {
+                v.try_reserve(size - v.len()).map_err(|_| {
+                    exceptions::PyMemoryError::new_err(format!("cannot grow the buffer to {} bytes", size))
+                })?;
+            }
             v.resize(size, 0);
         }
         Ok(())
@@ -748,6 +758,14 @@ impl Write for RustyBuffer {
         }
         match self.inner.get_mut() {
             Storage::Owned(v) => {
+                // Growing to a far position (after a seek) can need more memory than there is;
+                // raise MemoryError then, as io.BytesIO does, instead of aborting the process.
+                if end > v.len() {
+                    v.try_reserve(end - v.len()).map_err(|_| {
+                        let msg = format!("cannot grow the buffer to {} bytes", end);
+                        std::io::Error::other(exceptions::PyMemoryError::new_err(msg))
+                    })?;
+                }
                 let mut cursor = Cursor::new(v);
                 cursor.set_position(position);
                 cursor.write_all(buf)?;
