@@ -83,6 +83,25 @@ def test_readinto_rejects_readonly_buffer(tmpdir, Obj, out):
         buf.readinto(out)
 
 
+@pytest.mark.parametrize("Obj", (File, Buffer))
+@pytest.mark.parametrize("view", (False, True))
+def test_readinto_smaller_output(tmpdir, Obj, view):
+    # An output that can't grow is filled, and the rest stays readable, like io.BytesIO and io.FileIO
+    buf = File(str(tmpdir.join("file.txt"))) if Obj is File else Buffer()
+    buf.write(b"0123456789")
+    buf.seek(0)
+
+    chunks = []
+    while True:
+        out = bytearray(4)
+        n = buf.readinto(Buffer(out, copy=False) if view else out)
+        if n == 0:
+            break
+        chunks.append(bytes(out[:n]))
+        assert buf.tell() == sum(map(len, chunks))
+    assert chunks == [b"0123", b"4567", b"89"]
+
+
 @pytest.mark.parametrize(
     "op",
     (

@@ -92,9 +92,9 @@ impl RustyFile {
         }
     }
     /// Read from the file in its current position, into a [`BytesType`](../enum.BytesType.html) object.
+    /// Returns the number of bytes read; if `output` can't grow, reads no more than fits in it.
     pub fn readinto(&mut self, mut output: BytesType) -> PyResult<usize> {
-        let r = copy(self, &mut output)?;
-        Ok(r as usize)
+        copy_into(self, &mut output)
     }
     /// Seek to a position within the file. `whence` follows the same values as [IOBase.seek](https://docs.python.org/3/library/io.html#io.IOBase.seek)
     /// where:
@@ -520,9 +520,9 @@ impl RustyBuffer {
         read(self, py, n_bytes)
     }
     /// Read from the buffer in its current position, into a [BytesType](../enum.BytesType.html) object.
+    /// Returns the number of bytes read; if `output` can't grow, reads no more than fits in it.
     pub fn readinto(&mut self, mut output: BytesType) -> PyResult<usize> {
-        let r = copy(self, &mut output)?;
-        Ok(r as usize)
+        copy_into(self, &mut output)
     }
     /// Seek to a position within the buffer. whence follows the same values as IOBase.seek where:
     /// ```bash
@@ -704,6 +704,23 @@ fn write<W: Write>(input: &mut BytesType, output: &mut W) -> std::io::Result<u64
         BytesType::PyBuffer(buf) => copy(buf, output)?,
     };
     Ok(result)
+}
+
+/// Copy from `reader` to `output`, up to the end of an `output` that can't grow, like `io.BytesIO.readinto`.
+fn copy_into<R: Read>(reader: &mut R, output: &mut BytesType) -> PyResult<usize> {
+    let room = match output {
+        BytesType::PyBuffer(out) => (out.len_bytes() - out.position()) as u64,
+        BytesType::RustyBuffer(out) => {
+            let out = crate::borrow_mut(out)?;
+            match out.is_view() {
+                true => (out.len() as u64).saturating_sub(out.inner.position()),
+                false => u64::MAX,
+            }
+        }
+        BytesType::RustyFile(_) => u64::MAX,
+    };
+    let r = copy(&mut reader.take(room), output)?;
+    Ok(r as usize)
 }
 
 fn read<'a, R: Read>(reader: &mut R, py: Python<'a>, n_bytes: Option<usize>) -> PyResult<Bound<'a, PyBytes>> {
