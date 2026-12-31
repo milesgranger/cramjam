@@ -629,7 +629,7 @@ impl RustyBuffer {
     }
     fn __contains__(&self, py: Python, x: BytesType) -> PyResult<bool> {
         let bytes: &[u8] = &x.as_bytes()?;
-        Ok(py.detach(|| self.inner.get_ref().windows(bytes.len()).any(|w| w == bytes)))
+        Ok(py.detach(|| contains(self.inner.get_ref(), bytes)))
     }
     fn __repr__(&self) -> String {
         format!("cramjam.Buffer<len={:?}>", self.len())
@@ -695,6 +695,11 @@ impl RustyBuffer {
             Arc::decrement_strong_count(Arc::as_ptr(&this.exports));
         }
     }
+}
+
+/// Whether `needle` occurs in `haystack`. As in Python, an empty `needle` always does.
+pub(crate) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
+    needle.is_empty() || haystack.windows(needle.len()).any(|w| w == needle)
 }
 
 fn write<W: Write>(input: &mut BytesType, output: &mut W) -> std::io::Result<u64> {
