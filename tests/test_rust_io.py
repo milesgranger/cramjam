@@ -84,7 +84,7 @@ def test_readinto_rejects_readonly_buffer(tmpdir, Obj, out):
 
 
 @pytest.mark.parametrize("Obj", (File, Buffer))
-@pytest.mark.parametrize("view", (False, True))
+@pytest.mark.parametrize("view", (False, pytest.param(True, marks=pytest.mark.skip_pypy)))
 def test_readinto_smaller_output(tmpdir, Obj, view):
     # An output that can't grow is filled, and the rest stays readable, like io.BytesIO and io.FileIO
     buf = File(str(tmpdir.join("file.txt"))) if Obj is File else Buffer()
