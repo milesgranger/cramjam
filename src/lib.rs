@@ -487,7 +487,7 @@ macro_rules! make_decompressor {
                 Ok(py.detach(|| {
                     self.inner
                         .as_ref()
-                        .map(|c| c.get_ref().windows(bytes.len()).any(|w| w == bytes))
+                        .map(|c| crate::io::contains(c.get_ref(), bytes))
                         .unwrap_or_else(|| false)
                 }))
             }

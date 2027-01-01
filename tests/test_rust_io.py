@@ -2,7 +2,7 @@ import sys
 
 import pytest
 
-from cramjam import File, Buffer, lz4, snappy, zstd
+from cramjam import File, Buffer, gzip, lz4, snappy, zstd
 
 
 @pytest.mark.parametrize("Obj", (File, Buffer))
@@ -152,3 +152,14 @@ def test_buffer_growing_too_far_raises_memory_error():
         buf.set_len(sys.maxsize)
     assert buf.seek(0) == 0
     assert buf.read() == b"bytes"
+
+
+def test_contains_empty():
+    # As in Python, empty bytes are part of any bytes; used to raise a PanicException
+    for data in (b"", b"bytes"):
+        assert b"" in Buffer(data)
+
+        decompressor = gzip.Decompressor()
+        decompressor.decompress(gzip.compress(data))
+        assert b"" in decompressor
+        assert b"nope" not in decompressor
